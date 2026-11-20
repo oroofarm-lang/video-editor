@@ -29,3 +29,14 @@
 
 - לכל דבר שאפשר לערוך בו יש ביטול וחזרה: ‏⌘Z ו־⇧⌘Z במק, ‏Ctrl+Z ו־Ctrl+Y ב־Windows. כל שינוי חדש נכנס להיסטוריית הביטול.
 - בזמן שיפורים בודקים רק בגרסת הדפדפן המקומית. בונים אפליקציה והתקנה רק כשהמשתמש מבקש בסוף.
+
+## הרצה ומבנה תיקיות
+
+- הרצה: `./launch.command` (מרים את השרת המקומי ופותח `http://127.0.0.1:7867`), או ישירות `.venv/bin/python app.py`.
+- התקנת תלויות: `requirements.txt` (Flask, waitress, faster-whisper, av, Pillow, python-bidi, imageio-ffmpeg). אין סקריפט בדיקות.
+- בניית התקנת macOS: `installer/build-mac.sh <python-runtime> [output.pkg]`. עושים זאת רק כשהמשתמש מבקש.
+- `app.py`: שרת Flask (פורט 7867). `media.py`: עיבוד מדיה, תמלול ופונטים. `denoise.py`: שיפור אודיו.
+- `static/`: הפאנל (`index.html`, `editor.js`, `style.css`). `presets.json`: תבניות מראה. `fonts/`: פונטים.
+- `installer/`: בניית ה-`.pkg` ל-macOS. `share/` ו-`Karni Video Editor/`: חבילות להפצה (Start-Mac, Start-Windows).
+- משתני סביבה (ראו `.env.example`): `VIDEO_EDITOR_PORT`, `VIDEO_EDITOR_DATA`, `VIDEO_EDITOR_FFMPEG`, `VIDEO_EDITOR_MODEL`.
+- מודלים, `.pkg` וסביבות Python קיימים רק על הדיסק. ראו `docs/MEDIA.md`.
