@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>סטודיו קרני · עורך רילסים</title>
+<link rel="stylesheet" href="/static/style.css">
+<script src="/static/editor.js" defer></script>
+</head>
+<body>
+<header>
+  <a class="brand" href="/" aria-label="סטודיו קרני, דף הבית">
+    <img class="logo" src="/static/karni-logo.png" alt="" width="48" height="56">
+    <span><strong dir="ltr" lang="en">Karni <small>Photo &amp; Video</small></strong><span>סטודיו לעריכת רילסים</span></span>
+  </a>
+  <div id="identity" hidden><strong id="name"></strong><span class="tag" id="meta"></span><a href="/" id="back">→ כל הסרטונים</a></div>
+  <div id="commands" class="actions" hidden><button id="save">שמירה</button><button class="primary" id="export">ייצוא הסרטון</button></div>
+</header>
+<main>
+  <section id="home" hidden>
+    <p class="eyebrow">הסטודיו של קרני</p>
+    <h1>רילס חדש מתחיל כאן</h1>
+    <p class="muted">כתוביות בעברית, אודיו נקי וייצוא לרשת. הסרטונים נשארים במחשב שלך.</p>
+    <label class="drop" id="drop"><span aria-hidden="true">＋</span><strong>גררו סרטון לכאן</strong><span>או לחצו לבחירת קובץ</span><input id="upload" type="file" accept="video/*,.mkv,.mov,.mp4"></label>
+    <h2>הסרטונים שלי</h2>
+    <div id="projects" class="projects"></div>
+  </section>
+  <p id="status" role="status" hidden></p>
+  <button id="retry" hidden>הכנה מחדש</button>
+  <section id="edit" hidden>
+    <div class="workspace">
+      <section class="monitor" aria-label="נגן הסרטון">
+        <div class="screen"><video id="video" playsinline preload="auto"></video><img id="overlay" alt="" hidden></div>
+        <audio id="audio" preload="auto"></audio><audio id="sample" preload="none"></audio>
+        <div class="scrubber" dir="ltr"><input id="videoSeek" type="range" min="0" max="1" step="any" value="0" aria-label="מיקום הניגון בסרטון"></div>
+        <div class="transport"><button id="play">▶ נגן</button><span id="time" dir="ltr">0:00.0</span><button id="enhance">✨ שיפור איכות אודיו</button></div>
+      </section>
+      <div class="side">
+        <section class="panel">
+          <div class="tabs"><button data-tab="style" class="selected">עיצוב הכתוביות</button><button data-tab="sound">אודיו</button></div>
+          <div id="style" class="tab">
+            <div class="fields">
+              <label>תבנית<select id="presets"><option value="">בחירת תבנית</option></select></label>
+              <label>פונט ראשי<select id="font" data-style="font"></select></label>
+              <label>פונט מתחלף<select id="alternateFont" data-style="alternate_font"></select></label>
+              <label>גודל אות (%)<input type="number" data-style="size" min="1" max="10" step=".05"></label>
+              <label>צל (%)<input type="number" data-style="shadow" min="0" max="100" step="1"></label>
+              <label>עובי קו מתאר<input type="number" data-style="outline" min="0" max="18" step="1"></label>
+              <label>צבע קו המתאר<input type="color" data-style="outline_color"></label>
+              <label>מראה<select data-style="effect"><option value="none">ללא אפקט נוסף</option><option value="plate">רקע מעוגל</option><option value="glow">הילה</option><option value="marker">פס מרקר</option><option value="offset">צל צבעוני מוזז</option><option value="sticker">מסגרת מדבקה</option></select></label>
+              <label id="effectColor">צבע האפקט<input type="color" data-style="effect_color"></label>
+              <label>אורך שורה מקסימלי<input type="number" data-style="limit" min="5" max="100" step="1"></label>
+              <label>צבע<input type="color" data-style="color"></label>
+            </div>
+            <div class="actions font-actions">
+              <label class="file-button">העלאת פונט<input type="file" accept=".ttf,.otf,.ttc,.otc" id="uploadFont"></label>
+              <button type="button" id="scanFonts">סריקת פונטים במחשב</button>
+              <span id="fontCount" class="muted" role="status"></span>
+            </div>
+            <fieldset class="placement">
+              <legend>אנימציית כניסה</legend>
+              <div class="fields">
+                <label>אנימציה<select data-style="motion">
+                  <option value="none">ללא אנימציה</option><option value="typewriter">הקלדה אות אחרי אות</option>
+                  <option value="words">חשיפה לפי הדיבור</option><option value="fade">הופעה הדרגתית</option>
+                  <option value="rise">עלייה מלמטה</option><option value="pop">גדילה קלה</option>
+                </select></label>
+                <label id="motionDuration">משך כניסה בשניות<input type="number" data-style="motion_duration" min=".1" max="2" step=".01"></label>
+              </div>
+            </fieldset>
+            <fieldset class="placement">
+              <legend>פיסוק ותזמון</legend>
+              <div class="actions caption-timing">
+                <button type="button" id="punctuation" aria-pressed="true">הצגת סימני פיסוק</button>
+                <label>הסטה בשניות <input type="number" data-style="caption_offset" min="-30" max="30" step=".01"></label>
+                <button type="button" id="resetOffset">איפוס הסטה</button>
+              </div>
+              <p class="timing-note">ערך שלילי מקדים את הכתוביות. ערך חיובי מאחר אותן.</p>
+            </fieldset>
+            <fieldset class="placement">
+              <legend>מיקום בתוך הסרטון</legend>
+              <div class="fields">
+                <div class="axis">
+                  <label for="captionX">מיקום אופקי</label>
+                  <label class="axis-value"><input aria-label="מיקום אופקי באחוזים" type="number" data-style="position_x" min="5" max="95" step="1">%</label>
+                  <input id="captionX" type="range" data-style="position_x" min="5" max="95" step="1" dir="ltr">
+                  <span class="range-ends" aria-hidden="true"><span>שמאל</span><span>ימין</span></span>
+                </div>
+                <div class="axis">
+                  <label for="captionY">מיקום אנכי</label>
+                  <label class="axis-value"><input aria-label="מיקום אנכי באחוזים" type="number" data-style="position" min="5" max="95" step="1">%</label>
+                  <input id="captionY" type="range" data-style="position" min="5" max="95" step="1" dir="ltr">
+                  <span class="range-ends" aria-hidden="true"><span>למעלה</span><span>למטה</span></span>
+                </div>
+              </div>
+              <button type="button" id="previewCaption">הצג כתובית בנגן</button>
+            </fieldset>
+            <div class="actions">
+              <button id="default">ברירת מחדל</button><button id="saveStyle">שמירת עיצוב</button>
+              <button id="preset">שמירה כתבנית</button><button id="frame">תצוגה מדויקת של הפריים</button>
+            </div>
+          </div>
+          <div id="sound" class="tab" hidden>
+            <div id="tracks"></div><p class="muted" id="audioNote"></p>
+            <label class="file-button">העלאת קובץ קול משלי<input type="file" accept="audio/*" id="custom"></label>
+          </div>
+        </section>
+        <section class="panel captions">
+          <div class="section-head"><h2>כתוביות</h2><div class="actions"><button id="add">+ שורה</button><button id="transcribe">תמלול מחדש</button></div></div>
+          <div class="rows-head"><span>טקסט</span><span>התחלה</span><span>סיום</span><span>פעולות</span></div>
+          <div id="rows"></div>
+        </section>
+        <section class="panel downloads" id="downloads" hidden></section>
+      </div>
+    </div>
+    <section class="panel timeline-panel">
+      <div class="section-head"><h2>פס זמן</h2><label>זום <input id="zoom" type="range" min="1" max="16" step=".25" value="1"></label></div>
+      <div id="timelineScroll" dir="ltr"><div id="timeline"><div id="blocks"></div><span id="cursor"></span></div></div>
+    </section>
+  </section>
+</main>
+<dialog id="frameDialog"><form method="dialog"><button aria-label="סגירה">✕</button></form><img id="exactImage" alt="הפריים עם הכתובית"></dialog>
+</body>
+</html>

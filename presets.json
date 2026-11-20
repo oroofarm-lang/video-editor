@@ -1,0 +1,38 @@
+{
+  "שרימפס": {
+    "font": "",
+    "size": 4.05,
+    "position": 82.0,
+    "position_x": 50.0,
+    "shadow": 52.0,
+    "outline": 0.0,
+    "outline_color": "#00ff59",
+    "effect": "marker",
+    "effect_color": "#fbff00",
+    "limit": 19,
+    "color": "#eb0000",
+    "punctuation": false,
+    "caption_offset": 0.0,
+    "motion": "words",
+    "motion_duration": 0.8,
+    "alternate_font": ""
+  },
+  "שרימפס2": {
+    "font": "/Library/Fonts/Arial Unicode.ttf",
+    "size": 4.05,
+    "position": 82.0,
+    "position_x": 50.0,
+    "shadow": 100.0,
+    "outline": 18.0,
+    "outline_color": "#000000",
+    "effect": "marker",
+    "effect_color": "#0040ff",
+    "limit": 19,
+    "color": "#00eb3b",
+    "punctuation": false,
+    "caption_offset": 0.0,
+    "motion": "words",
+    "motion_duration": 0.8,
+    "alternate_font": ""
+  }
+}

@@ -1,0 +1,6 @@
+#!/bin/sh
+set -eu
+resources="$(cd "$(dirname "$0")/../.." && pwd)"
+export PYTHONNOUSERSITE=1
+export PYTHONPATH="$resources/.reverbenv/site-packages"
+exec "$resources/audio-python/bin/python3.11" -B -c 'import sys; sys.argv[0] = "audio-separator"; from audio_separator.utils.cli import main; sys.exit(main())' "$@"
