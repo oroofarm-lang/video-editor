@@ -93,6 +93,10 @@ Run this when `scripts/`, `install.sh`, `installer/start.py` or the `scripts/req
 - Upload a test video, then run transcribe, enhance (the note must include הפרדת מוזיקה ודיבור and הסרת הד) and export.
 - Delete the folder afterwards.
 
+After pushing a release that changed setup, also run the real line from the README
+(`curl -fsSL .../install.sh | bash`) with `HOME` set to an empty scratch folder. Put a fake `open` first on `PATH`.
+Time the first start: it once failed only on the first run after an install.
+
 Otherwise say that this step was skipped and why.
 
 ## 7. Release
