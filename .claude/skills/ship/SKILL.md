@@ -57,14 +57,25 @@ and every step after it. Never report a step as passed without the measured resu
 - Look at every screenshot. RTL text must read correctly, nothing may overlap or be cut off, and the layout must work at a narrow width.
 - Put every test change back the way it was: the mix at 0/0/on, the original audio track and the original captions.
 
-## 4. Playback (measured)
+## 4. Playback (measured, in both engines)
 You can't hear. Measure instead, and say plainly that these are measurements.
-- During playback, attach listeners for `seeking`, `waiting` and `stalled` on `#video`, `#audio` and `#musicTrack`.
-- Tap the mix: connect `graph.voice` and `graph.music` to a ScriptProcessor and record the RMS of each 1024-sample block.
-- Requirements:
-  - Steady playback for 10 seconds: no `seeking` events after the start. The drift between the audio and the video stays under 0.12 seconds.
-  - Moving the sliders, undo/redo and turning the music on or off while playing: no `seeking` and no silent blocks (RMS < 1e-4) where the source has sound.
-  - Seeking and frame stepping: the audio resumes within 0.3 seconds.
+
+How playback works: the voice and the music are decoded into Web Audio buffers (`buffers`). They start from the video position (`startAudio`) as `sources`. They are realigned only when they drift more than 0.15 seconds from the video (`driftRestarts`).
+
+- **WebKit is mandatory.** Karni uses Safari, and the desktop app is WebKit too. The old sync passed in Chrome while it stuttered in WebKit.
+  - Build the harness: `swiftc -O scripts/webkit_check.swift -o <scratchpad>/webkit_check`.
+  - Run `<scratchpad>/webkit_check http://127.0.0.1:7867/edit/<id> scripts/playback_check.js`.
+  - Run it on three projects: one with music, one that is enhanced but has no `music.wav`, and one with only the original sound.
+  - Run it on one long video, several minutes, too. Set `window.PLAYBACK_SECONDS` for a longer steady run.
+- **Chrome:** click once on the page for real, then run the same file wrapped as `await (async () => { ... })()` with `javascript_tool`.
+- **Requirements:**
+  - `steady.restarts` 0 and `steady.silent` 0.
+  - `interaction.restarts` 0 and `interaction.silent` 0. This covers sliders, undo and redo.
+  - Turning the music off and on changes `sources` between 2 and 1.
+  - `resumedMs` under 300.
+  - `stoppedAfterPause` 0.
+  - On the long video, `loadMs` stays reasonable. Check that pressing play before loading finishes still brings the sound in once it loads.
+- The harness lets sound play without a click. So once per release, ask the user to press play in real Safari and listen.
 
 ## 5. Export (measured)
 - Export one project that has music.
