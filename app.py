@@ -21,6 +21,7 @@ import media
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8 * 1024**3
 ROOT = media.ROOT
+VERSION = (ROOT / "version.txt").read_text().strip() if (ROOT / "version.txt").is_file() else "dev"
 PORT = int(os.environ.get("VIDEO_EDITOR_PORT", 7867))
 PROJECTS = media.DATA_ROOT / "projects"
 PROJECTS.mkdir(parents=True, exist_ok=True)
@@ -548,7 +549,7 @@ def user_font(path):
 def settings():
     if request.args.get("rescan") == "1":
         media.font_catalog.cache_clear()
-    return jsonify(default=media.DEFAULT, motion_fps=media.MOTION_FPS, fonts_folder=str(USER_FONTS),
+    return jsonify(default=media.DEFAULT, motion_fps=media.MOTION_FPS, fonts_folder=str(USER_FONTS), version=VERSION,
                    fonts=[dict(id=str(p), label=p.stem, mine=user_font(p) or p.parent == media.ROOT / "fonts",
                                removable=user_font(p))
                           for p in media.fonts()])
@@ -639,4 +640,7 @@ def upload_font():
 if __name__ == "__main__":
     from waitress import serve
     logging.basicConfig(level=logging.INFO)
-    serve(app, host="127.0.0.1", port=PORT, max_request_body_size=app.config["MAX_CONTENT_LENGTH"])
+    # Each playing media element keeps a streaming response open, and a long video can hold
+    # a worker thread per stream. Enough threads keep saves and seeks from queueing behind them.
+    serve(app, host="127.0.0.1", port=PORT, threads=16,
+          max_request_body_size=app.config["MAX_CONTENT_LENGTH"])

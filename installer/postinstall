@@ -1,6 +1,8 @@
 #!/bin/sh
 set -eu
 # Installer runs as root. Create the shortcut with the signed-in user's permissions.
+# Stop an editor server left running by the previous version, so the new code starts fresh.
+/usr/bin/pkill -f "Karni Video Editor.app/Contents/Resources/app.py" 2>/dev/null || true
 user="$(/usr/bin/stat -f '%Su' /dev/console)"
 case "$user" in
   root|loginwindow|_mbsetupuser|'') exit 0 ;;

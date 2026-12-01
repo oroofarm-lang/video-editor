@@ -1,7 +1,7 @@
 "use strict";
 
 const $ = id => document.getElementById(id);
-const video = $("video"), audio = $("audio"), sample = $("sample"), musicTrack = $("musicTrack");
+const video = $("video"), sample = $("sample");
 const key = location.pathname.split("/")[2];
 const endpoint = `/api/projects/${key}`;
 const labels = {original: "מקורי", enhanced: "משופר", custom: "קובץ קול משלי"};
@@ -303,7 +303,7 @@ function switchTrack() {
   if (loadedTrack === data.audio) return;
   sample.pause();
   loadedTrack = data.audio;
-  audio.src = endpoint + "/media/" + data.audio + ".wav?" + Date.now();
+  loadSound("voice", endpoint + "/media/" + data.audio + ".wav?" + Date.now());
 }
 
 function button(label, fn, className) {
@@ -1196,53 +1196,14 @@ $("videoSeek").oninput = event => seek(Number(event.target.value));
 
 function seek(time) {
   video.currentTime = Math.max(0, Math.min(time, data.meta.duration));
-  syncAudio();
   updatePlayhead();
 }
 
-function players() {
-  return musicActive() ? [audio, musicTrack] : [audio];
-}
-function pauseAudio() {
-  audio.pause();
-  musicTrack.pause();
-}
-
-function syncAudio(force = false) {
-  for (const player of players()) {
-    if (!player.getAttribute("src") || player.readyState < 1) continue;
-    if (force || Math.abs(player.currentTime - video.currentTime) > .12)
-      player.currentTime = Math.min(video.currentTime, player.duration || video.currentTime);
-  }
-}
-
-function startAudio() {
-  syncAudio(true);
-  if (!video.paused && !video.ended) for (const player of players()) player.play().catch(() => {});
-}
-audio.onloadedmetadata = musicTrack.onloadedmetadata = startAudio;
-video.onseeking = () => { pauseAudio(); updatePlayhead(); };
-video.onseeked = startAudio;
-video.onwaiting = pauseAudio;
-video.onplaying = startAudio;
-video.onpause = video.onended = () => { pauseAudio(); $("play").textContent = "▶ נגן"; updatePlayhead(); };
-video.ontimeupdate = () => { syncAudio(); updatePlayhead(); };
-if (video.requestVideoFrameCallback) {
-  const onFrame = () => { updatePlayhead(); video.requestVideoFrameCallback(onFrame); };
-  video.requestVideoFrameCallback(onFrame);
-}
-
-async function play() {
-  sample.pause();
-  mixGraph();
-  if (video.ended) seek(0);
-  await video.play();
-  $("play").textContent = "Ⅱ עצור";
-}
-function pause() { video.pause(); pauseAudio(); }
-
-/* ---------- Voice / music mix ---------- */
-let graph = null, loadedMusic = "";
+/* ---------- Playback sound: voice and music from memory, locked to the video ---------- */
+// Separate <audio> players drift from the video, and each correction is an audible jump
+// (in Safari dozens of times a minute). Decoded buffers start exactly at the video position instead.
+let engine = null, sources = [], anchor = null, startedWithMusic = false, driftRestarts = 0;
+const buffers = {voice: null, music: null}, wanted = {voice: "", music: ""};
 const MIX_DEFAULT = {voice: 0, music: 0, music_on: true};
 const fromDb = db => 10 ** (db / 20);
 
@@ -1250,10 +1211,11 @@ function musicActive() {
   return Boolean(data?.has_music && data.mix?.music_on && data.audio !== "original");
 }
 
-// Web Audio lets the preview boost above 100% and limit peaks like the export does.
-function mixGraph() {
-  if (graph || !window.AudioContext) return graph;
-  const context = new AudioContext();
+// Web Audio also lets the preview boost above 100% and limit peaks like the export does.
+function audioEngine() {
+  const Context = window.AudioContext || window.webkitAudioContext;
+  if (engine || !Context) return engine;
+  const context = new Context();
   const limiter = context.createDynamicsCompressor();
   limiter.threshold.value = -1;
   limiter.knee.value = 0;
@@ -1262,27 +1224,105 @@ function mixGraph() {
   limiter.release.value = .05;
   limiter.connect(context.destination);
   const voice = context.createGain(), music = context.createGain();
-  context.createMediaElementSource(audio).connect(voice).connect(limiter);
-  context.createMediaElementSource(musicTrack).connect(music).connect(limiter);
-  graph = {context, voice, music};
+  voice.connect(limiter);
+  music.connect(limiter);
+  engine = {context, voice, music};
   applyMix();
-  return graph;
+  return engine;
 }
 
+async function loadSound(kind, url) {
+  if (wanted[kind] === url) return;
+  wanted[kind] = url;
+  if (!url) {
+    buffers[kind] = null;
+    if (!video.paused) startAudio();
+    return;
+  }
+  const context = audioEngine()?.context;
+  if (!context) return;
+  try {
+    const response = await fetch(url);
+    if (!response.ok) throw new Error(response.status);
+    const bytes = await response.arrayBuffer();
+    const buffer = await new Promise((resolve, reject) => context.decodeAudioData(bytes, resolve, reject));
+    if (wanted[kind] !== url) return;
+    buffers[kind] = buffer;
+    if (!video.paused) startAudio();
+  } catch (error) {
+    if (wanted[kind] === url) wanted[kind] = "";
+    status("לא הצלחתי לטעון את הסאונד לנגן. נסו לרענן את הדף.", true);
+  }
+}
+
+function stopAudio() {
+  for (const source of sources) {
+    try { source.stop(); } catch { /* already stopped */ }
+    source.disconnect();
+  }
+  sources = [];
+  anchor = null;
+}
+
+function startAudio() {
+  stopAudio();
+  if (!engine || video.paused || video.ended || video.seeking) return;
+  const context = engine.context;
+  context.resume().catch(() => {});
+  const lead = .03, when = context.currentTime + lead, offset = video.currentTime + lead;
+  startedWithMusic = musicActive();
+  for (const [kind, gain] of [["voice", engine.voice], ["music", engine.music]]) {
+    const buffer = buffers[kind];
+    if (!buffer || (kind === "music" && !startedWithMusic) || offset >= buffer.duration) continue;
+    const source = context.createBufferSource();
+    source.buffer = buffer;
+    source.connect(gain);
+    source.start(when, offset);
+    sources.push(source);
+  }
+  anchor = {context: when, video: offset};
+}
+
+// The video and the sound card keep separate clocks. Re-align only if they drift apart noticeably.
+function checkDrift() {
+  if (!anchor || video.paused || video.seeking) return;
+  const expected = anchor.video + (engine.context.currentTime - anchor.context);
+  if (Math.abs(video.currentTime - expected) > .15) {
+    driftRestarts++;
+    startAudio();
+  }
+}
+
+video.onseeking = () => { stopAudio(); updatePlayhead(); };
+video.onseeked = startAudio;
+video.onwaiting = stopAudio;
+video.onplaying = startAudio;
+video.onpause = video.onended = () => { stopAudio(); $("play").textContent = "▶ נגן"; updatePlayhead(); };
+video.ontimeupdate = () => { checkDrift(); updatePlayhead(); };
+if (video.requestVideoFrameCallback) {
+  const onFrame = () => { updatePlayhead(); video.requestVideoFrameCallback(onFrame); };
+  video.requestVideoFrameCallback(onFrame);
+}
+
+async function play() {
+  sample.pause();
+  // Resume inside the click, which is when browsers allow sound to start.
+  audioEngine()?.context.resume().catch(() => {});
+  if (video.ended) seek(0);
+  await video.play();
+  $("play").textContent = "Ⅱ עצור";
+}
+function pause() { video.pause(); stopAudio(); }
+
+/* ---------- Voice / music mix ---------- */
 function applyMix() {
-  if (!data?.mix) return;
+  if (!data?.mix || !engine) return;
   const voice = fromDb(data.mix.voice);
   const music = musicActive() ? fromDb((data.music_gain ?? 0) + data.mix.music) : 0;
-  if (graph) {
-    graph.context.resume().catch(() => {});
-    graph.voice.gain.setTargetAtTime(voice, graph.context.currentTime, .02);
-    graph.music.gain.setTargetAtTime(music, graph.context.currentTime, .02);
-  } else {
-    audio.volume = Math.min(1, voice);
-    musicTrack.volume = Math.min(1, music);
-  }
-  if (!musicActive()) musicTrack.pause();
-  else if (!video.paused) startAudio();
+  engine.voice.gain.setTargetAtTime(voice, engine.context.currentTime, .02);
+  engine.music.gain.setTargetAtTime(music, engine.context.currentTime, .02);
+  // Volume changes only move the gains. A restart is needed only when the music joins or leaves.
+  if (sources.length && startedWithMusic !== musicActive()) startAudio();
 }
 
 function signedDb(value) {
@@ -1292,11 +1332,7 @@ function signedDb(value) {
 function renderMix() {
   data.mix = {...MIX_DEFAULT, ...data.mix};
   const key = data.has_music ? `${data.music_gain}|${data.audio_note}` : "";
-  if (key !== loadedMusic) {
-    loadedMusic = key;
-    if (key) musicTrack.src = endpoint + "/media/music.wav?" + Date.now();
-    else musicTrack.removeAttribute("src");
-  }
+  loadSound("music", key ? endpoint + "/media/music.wav?v=" + encodeURIComponent(key) : "");
   const available = data.has_music && data.audio !== "original";
   $("musicOn").checked = data.mix.music_on;
   $("voiceVol").value = data.mix.voice;

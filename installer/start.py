@@ -9,14 +9,42 @@ import time
 from urllib.request import urlopen
 
 ROOT = Path(__file__).resolve().parent
+if not (ROOT / "app.py").is_file():
+    # Web version: this file sits in installer/ next to the code.
+    ROOT = ROOT.parent
+
+
+VERSION = (ROOT / "version.txt").read_text().strip()
+
+
+def running(url):
+    """Version of the editor server answering on this address, or None."""
+    try:
+        with urlopen(url + "/api/settings", timeout=1) as response:
+            settings = json.load(response)
+            return settings.get("version", "old") if "caption_offset" in settings["default"] else None
+    except (OSError, ValueError, KeyError):
+        return None
 
 
 def ready(url):
-    try:
-        with urlopen(url + "/api/settings", timeout=1) as response:
-            return "caption_offset" in json.load(response)["default"]
-    except (OSError, ValueError, KeyError):
-        return False
+    return running(url) == VERSION
+
+
+def stop_old(port):
+    """The server outlives the app window. After an update, replace the old one."""
+    result = subprocess.run(["/usr/sbin/lsof", "-nP", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
+                            capture_output=True, text=True)
+    for pid in {int(p) for p in result.stdout.split()}:
+        command = subprocess.run(["/bin/ps", "-o", "command=", "-p", str(pid)],
+                                 capture_output=True, text=True).stdout
+        if "app.py" in command:
+            os.kill(pid, 15)
+    for _ in range(40):
+        if subprocess.run(["/usr/sbin/lsof", f"-iTCP:{port}", "-sTCP:LISTEN", "-t"],
+                          capture_output=True).returncode:
+            return
+        time.sleep(.25)
 
 
 def launch(data, port):
@@ -24,6 +52,8 @@ def launch(data, port):
     data.mkdir(parents=True, exist_ok=True)
     with (data / "launch.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if running(url) not in (None, VERSION):
+            stop_old(port)
         if not ready(url):
             env = dict(os.environ, VIDEO_EDITOR_DATA=str(data), VIDEO_EDITOR_PORT=str(port),
                        VIDEO_EDITOR_FFMPEG=str(ROOT / "bin/ffmpeg"))
