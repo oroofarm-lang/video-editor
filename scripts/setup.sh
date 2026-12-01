@@ -66,4 +66,12 @@ separator_model() {
 separator_model separation model_bs_roformer_ep_317_sdr_12.9755.ckpt "מודל הפרדת המוזיקה (כ־640MB)"
 separator_model dereverb dereverb_mel_band_roformer_mono_anvuew.ckpt "מודל הסרת ההד (כ־900MB)"
 
+# Load every library once now, so macOS finishes checking them before the editor first starts.
+say "מכין את העורך להפעלה ראשונה"
+warmup="$(mktemp -d)"
+VIDEO_EDITOR_DATA="$warmup" .venv/bin/python -c "import app" >/dev/null
+rm -rf "$warmup"
+.dfenv/bin/python -c "import df.enhance" >/dev/null 2>&1 || true
+.reverbenv/bin/python -c "import audio_separator.separator" >/dev/null 2>&1 || true
+
 say "ההתקנה הושלמה"

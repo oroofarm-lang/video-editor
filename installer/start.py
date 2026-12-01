@@ -61,13 +61,16 @@ def launch(data, port):
                 server = subprocess.Popen(
                     [sys.executable, str(ROOT / "app.py")], cwd=ROOT, env=env,
                     stdin=subprocess.DEVNULL, stdout=log, stderr=log, start_new_session=True)
-            for _ in range(80):
-                if server.poll() is not None:
-                    break
-                if ready(url):
-                    break
+            # The first start after an install or update can take minutes: macOS checks every
+            # new library the first time it loads. Wait while the server process is alive.
+            deadline = time.time() + 300
+            told = False
+            while server.poll() is None and not ready(url) and time.time() < deadline:
+                if not told and time.time() > deadline - 290:
+                    print("מפעיל את העורך. בפעם הראשונה זה יכול לקחת כמה דקות...", file=sys.stderr, flush=True)
+                    told = True
                 time.sleep(.25)
-            else:
+            if server.poll() is None and not ready(url):
                 server.terminate()
             if not ready(url):
                 raise RuntimeError(f"Could not start the editor. See {data / 'server.log'}.")
